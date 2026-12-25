@@ -63,6 +63,7 @@ static const char *TAG = "FT6x36";
  *******************************************************************************/
 static esp_err_t esp_lcd_touch_ft6x36_read_data(esp_lcd_touch_handle_t tp);
 static bool esp_lcd_touch_ft6x36_get_xy(esp_lcd_touch_handle_t tp, uint16_t *x, uint16_t *y, uint16_t *strength, uint8_t *point_num, uint8_t max_point_num);
+static esp_err_t esp_lcd_touch_ft6x36_get_track_id(esp_lcd_touch_handle_t tp, uint8_t *track_id, uint8_t point_num);
 static esp_err_t esp_lcd_touch_ft6x36_del(esp_lcd_touch_handle_t tp);
 
 /* I2C read */
@@ -95,6 +96,7 @@ esp_err_t esp_lcd_touch_new_i2c_ft6x36(const esp_lcd_panel_io_handle_t io, const
     /* Only supported callbacks are set */
     esp_lcd_touch_ft6x36->read_data = esp_lcd_touch_ft6x36_read_data;
     esp_lcd_touch_ft6x36->get_xy = esp_lcd_touch_ft6x36_get_xy;
+    esp_lcd_touch_ft6x36->get_track_id = esp_lcd_touch_ft6x36_get_track_id;
     esp_lcd_touch_ft6x36->del = esp_lcd_touch_ft6x36_del;
 
     /* Mutex */
@@ -194,6 +196,7 @@ static esp_err_t esp_lcd_touch_ft6x36_read_data(esp_lcd_touch_handle_t tp)
     /* Fill all coordinates */
     for (i = 0; i < points; i++)
     {
+        tp->data.coords[i].track_id = data[0x05 + i * 6] >> 4;
         tp->data.coords[i].x = ((data[0x03 + i * 6] & 0x0F) << 8) | data[0x04 + i * 6];
         tp->data.coords[i].y = ((data[0x05 + i * 6] & 0x0F) << 8) | data[0x06 + i * 6];
     }
@@ -233,6 +236,23 @@ static bool esp_lcd_touch_ft6x36_get_xy(esp_lcd_touch_handle_t tp, uint16_t *x, 
     portEXIT_CRITICAL(&tp->data.lock);
 
     return (*point_num > 0);
+}
+
+static esp_err_t esp_lcd_touch_ft6x36_get_track_id(esp_lcd_touch_handle_t tp, uint8_t *track_id, uint8_t point_num)
+{
+    assert(tp != NULL);
+    assert(track_id != NULL);
+
+    portENTER_CRITICAL(&tp->data.lock);
+
+    for (size_t i = 0; i < point_num; i++)
+    {
+        track_id[i] = tp->data.coords[i].track_id;
+    }
+
+    portEXIT_CRITICAL(&tp->data.lock);
+
+    return ESP_OK;
 }
 
 static esp_err_t esp_lcd_touch_ft6x36_del(esp_lcd_touch_handle_t tp)
