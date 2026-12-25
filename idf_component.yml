@@ -1,4 +1,4 @@
-version: "0.2.0"
+version: "0.2.1"
 description: "Provides FT6x36 touch panel interfacing code"
 dependencies:
   esp_lcd_touch:
